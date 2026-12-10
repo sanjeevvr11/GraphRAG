@@ -14,7 +14,7 @@ cp .env.example .env               # then put your GROQ_API_KEY in .env
 ## Run
 
 ```bash
-python -m eval.download_data       # HotpotQA dev (distractor), first 300 questions -> data/corpus/
+python -m eval.download_data       # HotpotQA dev (distractor) from Hugging Face, first 300 questions -> data/corpus/
 python -m ingest.build_index       # chunk + embed (bge-small-en-v1.5) -> ChromaDB at data/chroma_db/
 python -m rag.pipeline "Which magazine was started first, Arthur's Magazine or First for Women?"
 ```

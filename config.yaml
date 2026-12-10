@@ -1,8 +1,11 @@
 # Central settings for graphrag-engine. Paths are relative to the repo root.
 
 data:
-  hotpotqa_url: "http://curtis.ml.cmu.edu/datasets/hotpot/hotpot_dev_distractor_v1.json"
-  raw_dir: "data/raw"                 # full downloaded file (gitignored)
+  # HotpotQA dev set via Hugging Face (the original CMU host no longer resolves)
+  hf_dataset: "hotpotqa/hotpot_qa"
+  hf_config: "distractor"
+  hf_split: "validation"
+  raw_dir: "data/raw"                 # Hugging Face download cache (gitignored)
   corpus_dir: "data/corpus"           # our 300-question subset
   num_questions: 300
 

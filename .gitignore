@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Data: raw downloads and the vector DB (path matches vector_db.path in config.yaml)
+data/raw/
+data/chroma_db/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

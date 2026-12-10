@@ -1,0 +1,11 @@
+# Embeddings
+sentence-transformers>=3.0
+# Vector database
+chromadb>=1.0
+# LLM provider
+groq>=0.11
+# Config and secrets
+python-dotenv>=1.0
+pyyaml>=6.0
+# Downloads
+requests>=2.31

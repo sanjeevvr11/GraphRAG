@@ -7,5 +7,5 @@ groq>=0.11
 # Config and secrets
 python-dotenv>=1.0
 pyyaml>=6.0
-# Downloads
-requests>=2.31
+# Dataset download (HotpotQA from Hugging Face)
+datasets>=3.0

@@ -1,7 +1,11 @@
 """Download HotpotQA dev (distractor) and save the first N questions as our corpus.
 
+Source: the Hugging Face dataset hotpotqa/hotpot_qa (config "distractor", split
+"validation"), which is the same dev set as the original hotpot_dev_distractor_v1.json.
+The original CMU download host no longer resolves.
+
 Outputs (paths from config.yaml):
-  data/raw/hotpot_dev_distractor_v1.json   full file, gitignored
+  data/raw/hf_cache/                       Hugging Face download cache, gitignored
   data/corpus/questions.json               question, answer, gold supporting facts
   data/corpus/paragraphs.json              unique context paragraphs, one per title
 
@@ -9,25 +13,42 @@ Run: python -m eval.download_data
 """
 import json
 
-import requests
+from datasets import load_dataset
 
 from settings import load_config, path_from_root
 
 
-def download(url: str, dest) -> None:
-    if dest.exists():
-        print(f"Already downloaded: {dest}")
-        return
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Downloading {url} ...")
-    tmp = dest.with_suffix(".part")
-    with requests.get(url, stream=True, timeout=60) as r:
-        r.raise_for_status()
-        with open(tmp, "wb") as f:
-            for block in r.iter_content(chunk_size=1 << 20):
-                f.write(block)
-    tmp.rename(dest)
-    print(f"Saved {dest}")
+def download(cfg: dict) -> list[dict]:
+    """Fetch the first N dev questions from Hugging Face (cached under data/raw/)."""
+    split = f"{cfg['hf_split']}[:{cfg['num_questions']}]"
+    print(f"Loading {cfg['hf_dataset']} ({cfg['hf_config']}, {split}) ...")
+    rows = load_dataset(
+        cfg["hf_dataset"],
+        cfg["hf_config"],
+        split=split,
+        cache_dir=str(path_from_root(cfg["raw_dir"]) / "hf_cache"),
+    )
+    return [to_original_format(row) for row in rows]
+
+
+def to_original_format(row: dict) -> dict:
+    """Hugging Face stores context and supporting_facts as columns of parallel lists.
+
+    Convert back to the original HotpotQA JSON shape, so build_corpus works on either:
+      context:          [[title, [sentence, ...]], ...]
+      supporting_facts: [[title, sent_id], ...]
+    """
+    ctx = row["context"]
+    sf = row["supporting_facts"]
+    return {
+        "_id": row["id"],
+        "question": row["question"],
+        "answer": row["answer"],
+        "type": row.get("type"),
+        "level": row.get("level"),
+        "context": [[t, list(sents)] for t, sents in zip(ctx["title"], ctx["sentences"])],
+        "supporting_facts": [[t, int(i)] for t, i in zip(sf["title"], sf["sent_id"])],
+    }
 
 
 def build_corpus(examples: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -63,11 +84,7 @@ def build_corpus(examples: list[dict]) -> tuple[list[dict], list[dict]]:
 
 def main() -> None:
     cfg = load_config()["data"]
-    raw_file = path_from_root(cfg["raw_dir"]) / "hotpot_dev_distractor_v1.json"
-    download(cfg["hotpotqa_url"], raw_file)
-
-    with open(raw_file, encoding="utf-8") as f:
-        examples = json.load(f)[: cfg["num_questions"]]
+    examples = download(cfg)
 
     questions, paragraphs = build_corpus(examples)
 

@@ -1,0 +1,30 @@
+# Central settings for graphrag-engine. Paths are relative to the repo root.
+
+data:
+  hotpotqa_url: "http://curtis.ml.cmu.edu/datasets/hotpot/hotpot_dev_distractor_v1.json"
+  raw_dir: "data/raw"                 # full downloaded file (gitignored)
+  corpus_dir: "data/corpus"           # our 300-question subset
+  num_questions: 300
+
+vector_db:
+  path: "data/chroma_db"              # ChromaDB folder (gitignored)
+  collection: "hotpotqa_paragraphs"
+
+embedding:
+  model: "BAAI/bge-small-en-v1.5"
+  # bge models retrieve better when queries (not passages) get this prefix
+  query_instruction: "Represent this sentence for searching relevant passages: "
+  batch_size: 64
+
+chunking:
+  chunk_size_words: 200               # most HotpotQA paragraphs fit in one chunk
+  overlap_words: 40
+
+retrieval:
+  top_k: 5
+
+llm:
+  provider: "groq"
+  model: "openai/gpt-oss-120b"        # llama-3.3-70b-versatile was retired by Groq in Aug 2026
+  temperature: 0.0
+  max_tokens: 1024

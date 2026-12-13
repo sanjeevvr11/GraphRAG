@@ -7,5 +7,11 @@ groq>=0.11
 # Config and secrets
 python-dotenv>=1.0
 pyyaml>=6.0
-# Dataset download (HotpotQA from Hugging Face)
+# Dataset download (HotpotQA via `datasets`, MuSiQue via `huggingface_hub`)
 datasets>=3.0
+huggingface_hub>=0.23
+# Evaluation
+numpy>=1.26
+tqdm>=4.66
+# Tests
+pytest>=8.0

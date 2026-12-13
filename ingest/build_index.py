@@ -1,14 +1,15 @@
-"""Chunk the corpus paragraphs, embed them with bge-small, and store them in ChromaDB.
+"""Chunk a dataset's corpus, embed it with bge-small, and store it in ChromaDB.
 
-Run: python -m ingest.build_index
-Rebuilds the collection from scratch each time, so it is safe to re-run.
+Run: python -m ingest.build_index --dataset hotpotqa   (or musique)
+Each dataset has its own collection (names in config.yaml). The collection is rebuilt
+from scratch each time, so it is safe to re-run.
 """
-import json
+import argparse
 
 import chromadb
-from sentence_transformers import SentenceTransformer
 
-from settings import load_config, path_from_root
+from eval.data_io import load_corpus
+from settings import DATASETS, load_config, path_from_root
 
 
 def chunk_words(text: str, size: int, overlap: int) -> list[str]:
@@ -33,20 +34,20 @@ def make_chunks(paragraphs: list[dict], size: int, overlap: int) -> list[dict]:
     for p in paragraphs:
         for i, piece in enumerate(chunk_words(p["text"], size, overlap)):
             chunks.append({
-                "id": f"{p['paragraph_id']}_c{i}",
+                "id": f"{p['doc_id']}_c{i}",
                 "text": piece,
                 "metadata": {
                     "title": p["title"],
-                    "paragraph_id": p["paragraph_id"],
+                    "doc_id": p["doc_id"],
                     "chunk_index": i,
                 },
             })
     return chunks
 
 
-def get_collection(cfg: dict, reset: bool = False):
+def get_collection(cfg: dict, dataset: str, reset: bool = False):
     client = chromadb.PersistentClient(path=str(path_from_root(cfg["vector_db"]["path"])))
-    name = cfg["vector_db"]["collection"]
+    name = cfg["vector_db"]["collections"][dataset]
     if reset and name in [c.name for c in client.list_collections()]:
         client.delete_collection(name)
     # cosine distance matches the normalized bge embeddings
@@ -54,12 +55,12 @@ def get_collection(cfg: dict, reset: bool = False):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build the vector index for one dataset")
+    parser.add_argument("--dataset", default=load_config()["eval"]["default_dataset"], choices=DATASETS)
+    args = parser.parse_args()
+
     cfg = load_config()
-    corpus_file = path_from_root(cfg["data"]["corpus_dir"]) / "paragraphs.json"
-    if not corpus_file.exists():
-        raise SystemExit(f"{corpus_file} not found. Run: python -m eval.download_data")
-    with open(corpus_file, encoding="utf-8") as f:
-        paragraphs = json.load(f)
+    paragraphs = load_corpus(args.dataset)
 
     chunks = make_chunks(
         paragraphs,
@@ -67,6 +68,8 @@ def main() -> None:
         cfg["chunking"]["overlap_words"],
     )
     print(f"{len(paragraphs)} paragraphs -> {len(chunks)} chunks")
+
+    from sentence_transformers import SentenceTransformer  # heavy import, only when indexing
 
     model = SentenceTransformer(cfg["embedding"]["model"])
     # Passages are embedded as-is; only queries get the bge instruction prefix.
@@ -79,7 +82,7 @@ def main() -> None:
         show_progress_bar=True,
     )
 
-    collection = get_collection(cfg, reset=True)
+    collection = get_collection(cfg, args.dataset, reset=True)
     batch = 1000  # stay under Chroma's max batch size
     for i in range(0, len(chunks), batch):
         part = chunks[i:i + batch]

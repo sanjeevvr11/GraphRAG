@@ -16,3 +16,13 @@ def load_config() -> dict:
 def path_from_root(relative: str) -> Path:
     """Turn a path from config.yaml into an absolute path inside the repo."""
     return ROOT / relative
+
+
+DATASETS = ("hotpotqa", "musique")
+
+
+def dataset_dir(dataset: str) -> Path:
+    """Folder holding questions.jsonl and corpus.jsonl for one dataset."""
+    if dataset not in DATASETS:
+        raise ValueError(f"Unknown dataset {dataset!r}. Choose from {DATASETS}.")
+    return path_from_root(load_config()["data"]["processed_dir"]) / dataset

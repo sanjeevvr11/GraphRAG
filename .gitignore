@@ -1,9 +1,13 @@
 # Secrets
 .env
 
-# Data: raw downloads and the vector DB (path matches vector_db.path in config.yaml)
+# Data: downloads, processed datasets, vector DB, LLM cache and request log
+# (paths match config.yaml). Evaluation results in eval/results/ ARE committed.
 data/raw/
+data/processed/
 data/chroma_db/
+data/llm_cache/
+data/logs/
 
 # Python
 .venv/

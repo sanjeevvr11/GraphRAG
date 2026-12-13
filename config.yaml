@@ -1,17 +1,30 @@
 # Central settings for graphrag-engine. Paths are relative to the repo root.
 
 data:
-  # HotpotQA dev set via Hugging Face (the original CMU host no longer resolves)
-  hf_dataset: "hotpotqa/hotpot_qa"
-  hf_config: "distractor"
-  hf_split: "validation"
-  raw_dir: "data/raw"                 # Hugging Face download cache (gitignored)
-  corpus_dir: "data/corpus"           # our 300-question subset
-  num_questions: 300
+  processed_dir: "data/processed"     # data/processed/<dataset>/{questions,corpus}.jsonl
+  raw_dir: "data/raw"                 # download caches (gitignored)
+  seed: 42
+
+  hotpotqa:
+    # HotpotQA dev set via Hugging Face (the original CMU host no longer resolves)
+    hf_dataset: "hotpotqa/hotpot_qa"
+    hf_config: "distractor"
+    hf_split: "validation"
+    num_questions: 300                # first N dev questions
+
+  musique:
+    # MuSiQue-Ans dev. The official release (github.com/StonyBrookNLP/musique) is on
+    # Google Drive; this Hugging Face mirror hosts the same jsonl file.
+    hf_repo: "dgslibisey/MuSiQue"
+    hf_file: "musique_ans_v1.0_dev.jsonl"
+    per_hop: {2: 100, 3: 100, 4: 100}  # stratified sample: questions per hop count
 
 vector_db:
   path: "data/chroma_db"              # ChromaDB folder (gitignored)
-  collection: "hotpotqa_paragraphs"
+  # one collection per dataset (rebuild with: python -m ingest.build_index --dataset <name>)
+  collections:
+    hotpotqa: "hotpotqa_paragraphs"
+    musique: "musique_paragraphs"
 
 embedding:
   model: "BAAI/bge-small-en-v1.5"
@@ -20,14 +33,28 @@ embedding:
   batch_size: 64
 
 chunking:
-  chunk_size_words: 200               # most HotpotQA paragraphs fit in one chunk
+  chunk_size_words: 200               # most paragraphs fit in one chunk
   overlap_words: 40
 
 retrieval:
-  top_k: 5
+  top_k: 5                            # passages given to the LLM
+  candidate_k: 10                     # passages retrieved for Recall@k (must be >= largest k)
 
 llm:
   provider: "groq"
   model: "openai/gpt-oss-120b"        # llama-3.3-70b-versatile was retired by Groq in Aug 2026
   temperature: 0.0
   max_tokens: 1024
+  reasoning_effort: "low"             # gpt-oss only; fewer reasoning tokens = less daily quota. null to omit
+  cache_dir: "data/llm_cache"         # disk cache, key = hash(model + settings + prompt)
+  request_log: "data/logs/llm_requests.jsonl"   # tokens, latency, model, mode per call
+  max_retries: 6                      # on 429 rate-limit errors
+  backoff_base_s: 2.0                 # wait 2, 4, 8, ... seconds (or the server's retry-after)
+  backoff_max_s: 120.0                # longer waits (e.g. daily cap) stop the run instead
+
+eval:
+  default_dataset: "hotpotqa"
+  recall_ks: [2, 5, 10]
+  full_recall_k: 5
+  results_dir: "eval/results"
+  failure_sample: 20

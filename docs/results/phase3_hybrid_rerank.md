@@ -1,8 +1,8 @@
 # Phase 3 results: BM25, hybrid search and cross-encoder re-ranking
 
 Phase 3 adds three retrieval modes next to the Phase 2 baseline (`vector`) and compares
-how well each one finds the gold supporting paragraphs. This page covers **retrieval only**
-(`--retrieval-only`, no LLM calls). Answer quality (EM/F1) for the best mode is still to run.
+how well each one finds the gold supporting paragraphs. Retrieval is compared with
+`--retrieval-only` (no LLM calls); answer quality is measured for the best mode, `hybrid_rerank`.
 
 - **Date run:** 2026-12-18, on Sanjeev's machine
 - **Code:** commit `bbfb145` (phase 3: BM25, hybrid (RRF) and cross-encoder rerank retrieval modes)
@@ -70,13 +70,33 @@ most for answer quality.
 5. **Cost:** re-ranking roughly doubles retrieval time (about 0.4 to 0.55 s per question on
    CPU). That is still small next to the ~6 s LLM call, and it uses no extra LLM tokens.
 
-## Answer quality (to run)
+## Answer quality (LLM runs)
 
-Full runs with the LLM for `hybrid_rerank`, about 45K Groq tokens per dataset:
+Same LLM and prompt as the baseline (Groq `openai/gpt-oss-120b`, temperature 0, top 5 passages).
+
+| Dataset | Mode | n | EM | F1 | recall@5 | full_recall@5 | IDK | in_tok | out_tok | avg_s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| HotpotQA | vector (baseline) | 50 | 0.540 | 0.605 | 0.850 | 0.700 | 0.260 | 776 | 84 | 6.465 |
+| HotpotQA | hybrid_rerank | 50 | 0.520 | 0.595 | 0.860 | 0.720 | 0.260 | 772 | 90 | 6.358 |
+| MuSiQue | vector (baseline) | 50 | 0.240 | 0.305 | 0.505 | 0.100 | 0.500 | 845 | 105 | 6.235 |
+| MuSiQue | hybrid_rerank | 50 | pending | | | | | | | |
+
+| HotpotQA type | n | baseline EM / F1 / IDK | hybrid_rerank EM / F1 / IDK |
+|---|---|---|---|
+| bridge | 36 | 0.417 / 0.483 / 0.361 | 0.389 / 0.470 / 0.361 |
+| comparison | 14 | 0.857 / 0.918 / 0.000 | 0.857 / 0.918 / 0.000 |
+
+**HotpotQA: no answer gain.** EM moved 0.540 → 0.520, which is one question out of 50 and
+within noise. The reranker added one more question with full recall (0.70 → 0.72), but that
+didn't turn into a correct answer. HotpotQA was already at recall@5 0.85, so there was little
+room for re-ranking to help.
+
+The MuSiQue run stopped at 38 of 50 questions on Groq's free-tier limit of 100 requests per
+day for this model. Re-running the same command finishes the last 12, because the first 38
+answers are cached:
 
 ```bash
-python -m eval.run_eval --dataset hotpotqa --mode hybrid_rerank --n 50 --name hybrid_rerank_hotpotqa_50
-python -m eval.run_eval --dataset musique  --mode hybrid_rerank --n 50 --name hybrid_rerank_musique_50
+python -m eval.run_eval --dataset musique --mode hybrid_rerank --n 50 --name hybrid_rerank_musique_50
 python -m eval.compare eval/results/baseline_hotpotqa_50.json eval/results/hybrid_rerank_hotpotqa_50.json \
                        eval/results/baseline_musique_50.json eval/results/hybrid_rerank_musique_50.json
 ```

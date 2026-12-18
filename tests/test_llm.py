@@ -84,3 +84,14 @@ def test_request_log_has_usage_but_no_key(fake_env, monkeypatch, tmp_path):
     line = (tmp_path / "log.jsonl").read_text()
     assert '"mode": "vector"' in line and '"input_tokens": 120' in line
     assert "api" not in line.lower()
+
+
+def test_describe_limit_names_the_cap():
+    from rag.llm import describe_limit
+
+    class E(Exception):
+        pass
+
+    assert "RPD" in describe_limit(E("... on requests per day (RPD): Limit 100, Used 100"))
+    assert "TPD" in describe_limit(E("... on tokens per day (TPD): Limit 200000"))
+    assert "daily cap" in describe_limit(E("something else"))

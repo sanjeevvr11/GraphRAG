@@ -89,6 +89,18 @@ def _retry_after_seconds(err: RateLimitError) -> float | None:
         return None
 
 
+def describe_limit(err: RateLimitError) -> str:
+    """Name the Groq limit that was hit, from the error text (e.g. "requests per day (RPD)")."""
+    text = str(err)
+    for marker, label in (("(RPD)", "requests-per-day cap (RPD; 100/day on the free tier for gpt-oss-120b)"),
+                          ("(TPD)", "tokens-per-day cap (TPD)"),
+                          ("(RPM)", "requests-per-minute cap (RPM)"),
+                          ("(TPM)", "tokens-per-minute cap (TPM)")):
+        if marker in text:
+            return label
+    return "a rate limit (usually a daily cap: requests or tokens)"
+
+
 def _call_with_retry(params: dict, prompt: str, cfg: dict):
     max_retries = cfg.get("max_retries", 6)
     for attempt in range(max_retries + 1):
@@ -100,9 +112,9 @@ def _call_with_retry(params: dict, prompt: str, cfg: dict):
             delay = backoff_delay(attempt, cfg.get("backoff_base_s", 2.0), _retry_after_seconds(err))
             if attempt == max_retries or delay > cfg.get("backoff_max_s", 120.0):
                 raise RuntimeError(
-                    f"Groq rate limit (429) persists; the server asks to wait {delay:.0f}s. "
-                    "This is usually the daily token cap. Re-run later: answers already "
-                    "received are cached and will not be requested again."
+                    f"Groq hit {describe_limit(err)}; the server asks to wait {delay:.0f}s. "
+                    "Re-run later: answers already received are cached and will not be "
+                    "requested again."
                 ) from err
             print(f"  429 rate limit, waiting {delay:.1f}s (retry {attempt + 1}/{max_retries})")
             time.sleep(delay)

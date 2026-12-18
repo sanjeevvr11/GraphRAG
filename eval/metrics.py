@@ -81,7 +81,8 @@ def summarize(rows: list[dict], recall_ks: list[int], full_k: int) -> dict:
     for k in recall_ks:
         metrics[f"recall@{k}"] = _mean([r["recall"][str(k)] for r in rows])
     metrics[f"full_recall@{full_k}"] = _mean([r["full_recall"] for r in rows])
-    metrics["idk_rate"] = _mean([float(r["abstained"]) for r in rows])
+    # abstained / em / f1 are None in retrieval-only runs; _mean then returns None
+    metrics["idk_rate"] = _mean([None if r["abstained"] is None else float(r["abstained"]) for r in rows])
     metrics["avg_input_tokens"] = _mean([r["input_tokens"] for r in rows])
     metrics["avg_output_tokens"] = _mean([r["output_tokens"] for r in rows])
     latencies = [r["latency_s"] for r in rows]

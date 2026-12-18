@@ -74,3 +74,21 @@ def test_compare_table(tmp_path, monkeypatch, capsys):
     print_comparison(runs)
     out = capsys.readouterr().out
     assert "By hops" in out
+
+
+def test_retrieval_only_run_scores_recall_without_answers(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_eval, "load_questions", lambda d: QUESTIONS)
+
+    def ask_no_llm(question, mode, dataset, retrieval_only=False):
+        assert retrieval_only
+        result = fake_ask(question, mode, dataset)
+        result.update(answer=None, short_answer=None, abstained=None)
+        return result
+
+    summary = run_eval.run("musique", "hybrid", None, "r", ask_fn=ask_no_llm,
+                           results_dir=tmp_path, retrieval_only=True)
+    overall = summary["metrics"]["overall"]
+    assert summary["retrieval_only"] is True
+    assert overall["em"] is None and overall["idk_rate"] is None
+    assert overall["recall@10"] == round((1 + 1 + 0.5) / 3, 4)
+    print_comparison([summary])   # None metrics print as "-"

@@ -1,4 +1,4 @@
-# Embeddings
+# Embeddings and cross-encoder re-ranker
 sentence-transformers>=3.0
 # Vector database
 chromadb>=1.0

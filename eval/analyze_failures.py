@@ -50,6 +50,8 @@ def main() -> None:
     args = parser.parse_args()
 
     rows = read_jsonl(args.details)
+    if rows and rows[0]["correct"] is None:
+        raise SystemExit("This run used --retrieval-only (no answers), so there are no wrong answers to label.")
     wrong = [r for r in rows if not r["correct"]]
     sample = sample_failures(rows, args.n, cfg["data"]["seed"])
     print(f"{args.details.name}: {len(wrong)} wrong of {len(rows)} questions\n")

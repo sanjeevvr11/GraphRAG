@@ -39,6 +39,16 @@ chunking:
 retrieval:
   top_k: 5                            # passages given to the LLM
   candidate_k: 10                     # passages retrieved for Recall@k (must be >= largest k)
+  bm25:                               # Okapi BM25 (mode bm25, and half of hybrid)
+    k1: 1.5                           # term-frequency saturation: higher = repeated words count more
+    b: 0.75                           # length normalization: 0 = none, 1 = full
+  hybrid:                             # BM25 + vector fused with Reciprocal Rank Fusion
+    pool_k: 30                        # chunks each retriever contributes before fusion
+    rrf_k: 60                         # RRF constant: score = sum of 1 / (rrf_k + rank)
+  rerank:                             # cross-encoder over the hybrid pool (mode hybrid_rerank)
+    model: "cross-encoder/ms-marco-MiniLM-L-6-v2"   # fast on CPU; "BAAI/bge-reranker-base" is larger
+    pool_k: 30                        # hybrid candidates the cross-encoder rescores
+    batch_size: 32
 
 llm:
   provider: "groq"

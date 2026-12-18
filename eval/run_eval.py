@@ -1,6 +1,8 @@
 """Run the pipeline over a dataset's questions and score every answer.
 
 Run: python -m eval.run_eval --dataset hotpotqa --mode vector --n 300 --name baseline_hotpotqa
+     python -m eval.run_eval --dataset musique --mode hybrid_rerank --n 50 --retrieval-only
+       (--retrieval-only scores Recall@k without calling the LLM: free, and takes minutes)
 
 Writes (to eval.results_dir in config.yaml):
   <name>.json            run name, mode, dataset, n, metrics (overall, by type, by hop
@@ -31,7 +33,8 @@ def score_question(q: dict, result: dict, recall_ks: list[int], full_k: int) -> 
     gold_ids = q["supporting_doc_ids"]
     usage = result["usage"]
     prediction = result["short_answer"]
-    em = exact_match(prediction, golds)
+    answered = prediction is not None          # None in --retrieval-only runs
+    em = exact_match(prediction, golds) if answered else None
     return {
         "id": q["id"],
         "question": q["question"],
@@ -41,9 +44,9 @@ def score_question(q: dict, result: dict, recall_ks: list[int], full_k: int) -> 
         "gold_aliases": q.get("answer_aliases", []),
         "predicted": prediction,
         "raw_answer": result["answer"],
-        "correct": em == 1.0,
+        "correct": em == 1.0 if answered else None,
         "em": em,
-        "f1": round(f1_score(prediction, golds), 4),
+        "f1": round(f1_score(prediction, golds), 4) if answered else None,
         "abstained": result["abstained"],
         "gold_titles": q["supporting_titles"],
         "gold_doc_ids": gold_ids,
@@ -71,7 +74,8 @@ def git_info() -> dict:
 
 
 def run(dataset: str, mode: str, n: int | None, name: str,
-        ask_fn: Callable[..., dict] | None = None, results_dir: Path | None = None) -> dict:
+        ask_fn: Callable[..., dict] | None = None, results_dir: Path | None = None,
+        retrieval_only: bool = False) -> dict:
     cfg = load_config()
     if ask_fn is None:
         from rag.pipeline import ask as ask_fn  # imported here so tests can run without models
@@ -83,7 +87,10 @@ def run(dataset: str, mode: str, n: int | None, name: str,
     questions = load_questions(dataset)[:n] if n else load_questions(dataset)
     rows = []
     for q in tqdm(questions, desc=f"{name} ({dataset}, {mode})"):
-        result = ask_fn(q["question"], mode=mode, dataset=dataset)
+        if retrieval_only:
+            result = ask_fn(q["question"], mode=mode, dataset=dataset, retrieval_only=True)
+        else:
+            result = ask_fn(q["question"], mode=mode, dataset=dataset)
         rows.append(score_question(q, result, recall_ks, full_k))
 
     summary = {
@@ -91,6 +98,7 @@ def run(dataset: str, mode: str, n: int | None, name: str,
         "mode": mode,
         "dataset": dataset,
         "num_questions": len(rows),
+        "retrieval_only": retrieval_only,
         "metrics": {
             "overall": summarize(rows, recall_ks, full_k),
             "by_type": breakdown(rows, "type", recall_ks, full_k),
@@ -115,13 +123,17 @@ def main() -> None:
     cfg = load_config()
     parser = argparse.ArgumentParser(description="Evaluate one retrieval mode on one dataset")
     parser.add_argument("--dataset", default=cfg["eval"]["default_dataset"], choices=DATASETS)
-    parser.add_argument("--mode", default="vector")
+    from rag.pipeline import IMPLEMENTED_MODES
+
+    parser.add_argument("--mode", default="vector", choices=IMPLEMENTED_MODES)
     parser.add_argument("--n", type=int, default=None, help="first N questions (default: all)")
     parser.add_argument("--name", default=None, help="result file name (default: <dataset>_<mode>)")
+    parser.add_argument("--retrieval-only", action="store_true",
+                        help="score retrieval (Recall@k) only; skip the LLM, so no Groq quota is used")
     args = parser.parse_args()
 
-    name = args.name or f"{args.dataset}_{args.mode}"
-    summary = run(args.dataset, args.mode, args.n, name)
+    name = args.name or f"{args.dataset}_{args.mode}" + ("_retrieval" if args.retrieval_only else "")
+    summary = run(args.dataset, args.mode, args.n, name, retrieval_only=args.retrieval_only)
 
     from eval.compare import print_comparison
     print_comparison([summary])

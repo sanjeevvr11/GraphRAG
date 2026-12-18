@@ -1,7 +1,8 @@
 # graphrag-engine
 
 A generic GraphRAG system for multi-hop question answering, built step by step.
-Currently: Phase 0 (setup), Phase 1 (plain RAG baseline) and Phase 2 (evaluation harness).
+Currently: Phase 0 (setup), Phase 1 (plain RAG baseline), Phase 2 (evaluation harness) and
+Phase 3 (BM25, hybrid search and cross-encoder re-ranking).
 
 ## Setup (Python 3.11)
 
@@ -30,16 +31,32 @@ and `corpus.jsonl` (`doc_id, title, text`).
 ```bash
 python -m rag.pipeline "Which magazine was started first, Arthur's Magazine or First for Women?"
 python -m rag.pipeline --dataset musique --mode vector "your question"
+python -m rag.pipeline --dataset musique --mode hybrid_rerank "your question"
 ```
+
+Retrieval modes (`--mode`):
+
+| Mode | How chunks are found |
+|---|---|
+| `vector` | bge-small embeddings, cosine similarity in Chroma |
+| `bm25` | Okapi BM25 keyword scores over the same chunks (index built in memory on first use) |
+| `hybrid` | top 30 from BM25 and top 30 from vector, merged with Reciprocal Rank Fusion |
+| `hybrid_rerank` | the 30 best hybrid chunks re-scored by a cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) |
+
+Pool sizes, the RRF constant, BM25 `k1`/`b` and the re-ranker model are under `retrieval` in `config.yaml`.
 
 ## Evaluate
 
 ```bash
 python -m eval.run_eval --dataset hotpotqa --mode vector --n 50 --name baseline_hotpotqa_50
+python -m eval.run_eval --dataset musique --mode hybrid --n 50 --retrieval-only   # Recall@k only, no LLM calls
 python -m eval.compare                          # table of every run in eval/results/
 python -m eval.analyze_failures eval/results/baseline_hotpotqa_50_details.jsonl
 pytest                                          # unit tests (LLM is mocked)
 ```
+
+`--retrieval-only` skips the LLM, so it uses no Groq quota and finishes in minutes; answer
+metrics (EM, F1, IDK) show as `-`. Use it to compare retrieval modes before spending tokens.
 
 Each run writes `eval/results/<name>.json` (metrics overall, by type and by hop count, config
 snapshot, git commit, timestamp) and `<name>_details.jsonl` (one row per question).
@@ -63,6 +80,9 @@ are retried with exponential backoff, and every call is logged to `data/logs/llm
 | `ingest/build_index.py` | Chunks a dataset's corpus, embeds it, stores it in its Chroma collection |
 | `rag/llm.py` | Groq calls with disk cache, 429 backoff and a token/latency log |
 | `rag/pipeline.py` | `ask(question, mode, dataset)`: retrieve, short cited answer or "I don't know" |
+| `rag/bm25.py` | Okapi BM25 keyword index over a dataset's Chroma chunks |
+| `rag/fusion.py` | Reciprocal Rank Fusion of several ranked lists |
+| `rag/reranker.py` | Cross-encoder re-ranking of candidate chunks |
 | `eval/metrics.py` | EM, F1, Recall@k, full recall, aggregation by group |
 | `eval/run_eval.py` | Runs a mode on a dataset and saves results |
 | `eval/compare.py` | Compares saved runs in a table |

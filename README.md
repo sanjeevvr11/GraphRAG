@@ -68,6 +68,20 @@ Every LLM call is cached on disk (`data/llm_cache/`, key = hash of model, settin
 so re-running an evaluation costs nothing and gives the same answers. Rate-limit (429) errors
 are retried with exponential backoff, and every call is logged to `data/logs/llm_requests.jsonl`.
 
+## Results
+
+**At the end of Phase 3**: retrieval quality by mode, first 50 questions per dataset.
+r@5 is the share of gold paragraphs in the 5 passages the LLM sees; full@5 is the share of
+questions with every gold paragraph in those 5. Details:
+[Phase 2 baseline](docs/results/phase2_baseline.md), [Phase 3 results](docs/results/phase3_hybrid_rerank.md).
+
+| Mode | HotpotQA r@5 | HotpotQA full@5 | MuSiQue r@5 | MuSiQue 4-hop r@5 | MuSiQue full@5 |
+|---|---|---|---|---|---|
+| vector (baseline) | 0.850 | 0.700 | 0.505 | 0.359 | 0.100 |
+| bm25 | 0.730 | 0.480 | 0.405 | 0.328 | 0.020 |
+| hybrid (RRF) | 0.850 | 0.700 | 0.445 | 0.328 | 0.040 |
+| hybrid + rerank | **0.860** | **0.720** | **0.542** | **0.453** | 0.100 |
+
 ## Layout
 
 | Path | Purpose |
